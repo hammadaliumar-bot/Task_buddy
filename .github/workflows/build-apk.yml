@@ -37,6 +37,56 @@ jobs:
             flutter create --platforms=android .
           fi
 
+          - name: Fix JVM target compatibility
+        run: |
+          if [ -f "android/app/build.gradle.kts" ]; then
+            python3 -c '
+from pathlib import Path
+p = Path("android/app/build.gradle.kts")
+s = p.read_text()
+s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
+s = s.replace("jvmTarget = \"1.8\"", "jvmTarget = \"11\"")
+s = s.replace("jvmTarget = JavaVersion.VERSION_1_8.toString()", "jvmTarget = \"11\"")
+if "kotlinOptions" not in s:
+    s += "\nkotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) } }\n"
+p.write_text(s)
+'
+          elif [ -f "android/app/build.gradle" ]; then
+            python3 -c '
+from pathlib import Path
+p = Path("android/app/build.gradle")
+s = p.read_text()
+s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
+s = s.replace("jvmTarget = '\''1.8'\''", "jvmTarget = '\''11'\''")
+s = s.replace("jvmTarget '\''1.8'\''", "jvmTarget '\''11'\''")
+if "kotlinOptions" not in s:
+    s += "\nandroid { kotlinOptions { jvmTarget = '\''11'\'' } }\n"
+p.write_text(s)
+'
+          fi
+
+          # سب پروجیکٹس (بشمول flutter_timezone) کے لیے JVM target 11 یقینی بنائیں
+          cat << 'EOF' >> android/build.gradle
+subprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty("android")) {
+            project.android {
+                compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_11
+                    targetCompatibility JavaVersion.VERSION_11
+                }
+            }
+        }
+        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+            kotlinOptions {
+                jvmTarget = "11"
+            }
+        }
+    }
+}
+EOF
+
+
       - name: Build release APK
         run: flutter build apk --release
 
