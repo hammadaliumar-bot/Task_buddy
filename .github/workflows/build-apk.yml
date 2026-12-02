@@ -37,9 +37,47 @@ jobs:
             flutter create --platforms=android .
           fi
 
-      - name: Fix JVM target compatibility
+      - name: Configure Gradle JVM target and core library desugaring
         run: |
-          cat << 'EOF' >> android/build.gradle
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          kts_path = Path("android/app/build.gradle.kts")
+          groovy_path = Path("android/app/build.gradle")
+
+          if kts_path.exists():
+              s = kts_path.read_text(encoding="utf-8")
+              s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
+              s = s.replace('jvmTarget = "1.8"', 'jvmTarget = "11"')
+              if "isCoreLibraryDesugaringEnabled" not in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                      1,
+                  )
+              if "coreLibraryDesugaring(" not in s:
+                  s = s + '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              kts_path.write_text(s, encoding="utf-8")
+
+          if groovy_path.exists():
+              s = groovy_path.read_text(encoding="utf-8")
+              s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
+              s = s.replace("jvmTarget = '1.8'", "jvmTarget = '11'")
+              s = s.replace("jvmTarget '1.8'", "jvmTarget '11'")
+              if "coreLibraryDesugaringEnabled" not in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
+                      1,
+                  )
+              if "coreLibraryDesugaring " not in s:
+                  s = s + "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              groovy_path.write_text(s, encoding="utf-8")
+
+          root_gradle = Path("android/build.gradle")
+          if root_gradle.exists():
+              r = root_gradle.read_text(encoding="utf-8")
+              addon = """
           subprojects {
               afterEvaluate { project ->
                   if (project.hasProperty("android")) {
@@ -57,6 +95,9 @@ jobs:
                   }
               }
           }
+          """
+              if "subprojects {" not in r:
+                  root_gradle.write_text(r + addon, encoding="utf-8")
           EOF
 
       - name: Patch flutter_timezone v1 Registrar
