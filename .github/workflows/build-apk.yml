@@ -45,8 +45,13 @@ jobs:
 
           props = Path("android/gradle.properties")
           p_text = props.read_text(encoding="utf-8") if props.exists() else ""
-          if "kotlin.jvm.target.validation.mode" not in p_text:
-              p_text += "\nkotlin.jvm.target.validation.mode=ignore\n"
+          for line in [
+              "kotlin.jvm.target.validation.mode=ignore",
+              "org.gradle.daemon=false",
+              "org.gradle.vfs.watch=false",
+          ]:
+              if line not in p_text:
+                  p_text += f"\n{line}\n"
           props.write_text(p_text, encoding="utf-8")
 
           kts_path = Path("android/app/build.gradle.kts")
@@ -153,7 +158,7 @@ jobs:
           fi
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-pub
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
