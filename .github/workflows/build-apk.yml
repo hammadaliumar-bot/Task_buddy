@@ -37,11 +37,12 @@ jobs:
             flutter create --platforms=android .
           fi
 
-      - name: Configure Gradle JVM target 11 and core library desugaring
+      - name: Configure SDK 35, JVM target 11 and core library desugaring
         run: |
           python3 - << 'EOF'
           from pathlib import Path
           import glob
+          import re
 
           props = Path("android/gradle.properties")
           p_text = props.read_text(encoding="utf-8") if props.exists() else ""
@@ -57,6 +58,8 @@ jobs:
           kts_path = Path("android/app/build.gradle.kts")
           if kts_path.exists():
               s = kts_path.read_text(encoding="utf-8")
+              s = re.sub(r"compileSdk\s*=\s*\d+", "compileSdk = 35", s)
+              s = re.sub(r"targetSdk\s*=\s*\d+", "targetSdk = 35", s)
               s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
               s = s.replace('jvmTarget = "1.8"', 'jvmTarget = "11"')
               if "isCoreLibraryDesugaringEnabled" not in s:
@@ -72,6 +75,10 @@ jobs:
           groovy_path = Path("android/app/build.gradle")
           if groovy_path.exists():
               s = groovy_path.read_text(encoding="utf-8")
+              s = re.sub(r"compileSdkVersion\s+\d+", "compileSdkVersion 35", s)
+              s = re.sub(r"compileSdk\s+\d+", "compileSdk 35", s)
+              s = re.sub(r"targetSdkVersion\s+\d+", "targetSdkVersion 35", s)
+              s = re.sub(r"targetSdk\s+\d+", "targetSdk 35", s)
               s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
               s = s.replace("jvmTarget = '1.8'", "jvmTarget = '11'")
               s = s.replace("jvmTarget '1.8'", "jvmTarget '11'")
@@ -88,6 +95,8 @@ jobs:
           for gfile in glob.glob("/home/runner/.pub-cache/hosted/pub.dev/flutter_timezone-*/android/build.gradle"):
               gp = Path(gfile)
               gt = gp.read_text(encoding="utf-8")
+              gt = re.sub(r"compileSdkVersion\s+\d+", "compileSdkVersion 35", gt)
+              gt = re.sub(r"compileSdk\s+\d+", "compileSdk 35", gt)
               gt = gt.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_11")
               gt = gt.replace("jvmTarget = '1.8'", "jvmTarget = '11'")
               gt = gt.replace('jvmTarget = "1.8"', 'jvmTarget = "11"')
@@ -100,6 +109,11 @@ jobs:
               addon = """
           gradle.projectsEvaluated {
               allprojects { p ->
+                  if (p.hasProperty("android")) {
+                      p.android {
+                          compileSdkVersion 35
+                      }
+                  }
                   p.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { t ->
                       t.kotlinOptions.jvmTarget = "11"
                   }
